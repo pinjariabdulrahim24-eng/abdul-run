@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Temple Runner 3D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="score">Score: 0</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="script.js"></script>
+
+</body>
+</html>body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  font-family: Arial, sans-serif;
+}
+
+#score {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  color: white;
+  font-size: 20px;
+  z-index: 10;
+}let scene, camera, renderer;
+let player, obstacles = [];
+let speed = 0.2;
+let score = 0;
+let lane = 0; // -1 left, 0 center, 1 right
+
+init();
+animate();
+
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x222222);
+
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 10);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(0, 10, 10);
+    scene.add(light);
+
+    createPlayer();
+    createGround();
+
+    window.addEventListener("resize", onResize);
+    window.addEventListener("keydown", controls);
+    addTouchControls();
+
+    setInterval(createObstacle, 1500);
+}
+
+function createPlayer() {
+    const geometry = new THREE.BoxGeometry(1,1,1);
+    const material = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+    player = new THREE.Mesh(geometry, material);
+    player.position.y = 1;
+    scene.add(player);
+}
+
+function createGround() {
+    const geometry = new THREE.PlaneGeometry(20, 200);
+    const material = new THREE.MeshStandardMaterial({ color: 0x444444 });
+    const ground = new THREE.Mesh(geometry, material);
+    ground.rotation.x = -Math.PI/2;
+    scene.add(ground);
+}
+
+function createObstacle() {
+    const geometry = new THREE.BoxGeometry(1,2,1);
+    const material = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    const obstacle = new THREE.Mesh(geometry, material);
+    obstacle.position.z = -100;
+    obstacle.position.x = [-4,0,4][Math.floor(Math.random()*3)];
+    obstacle.position.y = 1;
+    scene.add(obstacle);
+    obstacles.push(obstacle);
+}
+
+function controls(e) {
+    if (e.key === "ArrowLeft" && lane > -1) lane--;
+    if (e.key === "ArrowRight" && lane < 1) lane++;
+}
+
+function addTouchControls() {
+    let startX = 0;
+    window.addEventListener("touchstart", e => {
+        startX = e.touches[0].clientX;
+    });
+
+    window.addEventListener("touchend", e => {
+        let diff = e.changedTouches[0].clientX - startX;
+        if (diff > 50 && lane < 1) lane++;
+        if (diff < -50 && lane > -1) lane--;
+    });
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    player.position.x = lane * 4;
+
+    obstacles.forEach((obs, index) => {
+        obs.position.z += speed * 20;
+
+        if (obs.position.z > 10) {
+            scene.remove(obs);
+            obstacles.splice(index,1);
+            score++;
+            document.getElementById("score").innerText = "Score: " + score;
+        }
+
+        if (Math.abs(obs.position.z - player.position.z) < 1 &&
+            Math.abs(obs.position.x - player.position.x) < 1) {
+                alert("Game Over! Score: " + score);
+                location.reload();
+        }
+    });
+
+    renderer.render(scene, camera);
+}
+
+function onResize() {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+}
